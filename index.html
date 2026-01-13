@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>NeoEast • Sistema de Gestão de IMEI</title>
+
+<!-- FIREBASE -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<!-- GOOGLE FONTS -->
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+<!-- CHART.JS -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root {
+  --bg: #f6f8fa;
+  --primary: #513863;
+  --primary-light: #8856ad;
+  --secondary: #8898aa;
+  --success: #2dce89;
+  --danger: #f5365c;
+  --white: #ffffff;
+  --text-dark: #32325d;
+  --shadow: 0px 10px 30px rgba(50,50,93,0.1), 0px 6px 10px rgba(0,0,0,0.08);
+  --transition: 0.35s ease-in-out;
+  --ripple-color: rgba(255,255,255,0.3);
+}
+
+* { box-sizing: border-box; scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: "Roboto", sans-serif;
+  background: var(--bg);
+  color: var(--text-dark);
+  overflow-x: hidden;
+}
+
+/* CONTAINER */
+.container {
+  width: 92%;
+  max-width: 980px;
+  margin: 0 auto;
+  padding-top: 30px;
+}
+
+/* HEADER */
+header {
+  text-align: center;
+  margin-bottom: 40px;
+}
+
+header h1 {
+  font-size: 2.6rem;
+  color: var(--primary);
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+/* TABS */
+.tabs {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 30px;
+  flex-wrap: wrap;
+}
+
+.tabs button {
+  background: var(--white);
+  border: 2px solid var(--primary-light);
+  padding: 12px 24px;
+  border-radius: 30px;
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  position: relative;
+  overflow: hidden;
+  transition: var(--transition);
+}
+
+.tabs button.active {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+
+.tabs button::after {
+  content: "";
+  position: absolute;
+  width: 120%;
+  height: 120%;
+  top: -10%;
+  left: -10%;
+  background: var(--ripple-color);
+  border-radius: 50%;
+  transform: scale(0);
+  opacity: 0;
+  transition: transform 0.5s, opacity 0.5s;
+}
+
+.tabs button:active::after {
+  transform: scale(1);
+  opacity: 1;
+  transition: 0s;
+}
+
+/* SECTIONS COM ANIMAÇÃO SWIPE */
+section {
+  display: none;
+  background: var(--white);
+  padding: 28px;
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--secondary);
+  margin-bottom: 50px;
+  opacity: 0;
+  transform: translateX(50px);
+  transition: all 0.5s ease;
+}
+
+section.active {
+  display: block;
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* HEADINGS */
+h2 {
+  margin-bottom: 22px;
+  font-size: 1.7rem;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* INPUTS */
+input {
+  width: 100%;
+  padding: 14px;
+  margin: 10px 0;
+  border-radius: 12px;
+  border: 1px solid var(--secondary);
+  font-size: 15px;
+  transition: all 0.3s;
+}
+
+input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 5px rgba(94,114,228,0.2);
+  outline: none;
+}
+
+/* BUTTONS */
+button {
+  width: 100%;
+  padding: 15px;
+  margin: 14px 0;
+  border-radius: 14px;
+  border: none;
+  background: var(--primary);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 16px;
+  box-shadow: var(--shadow);
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s;
+}
+
+button:hover {
+  transform: translateY(-3px);
+  box-shadow: 0px 15px 25px rgba(50,50,93,0.15), 0px 6px 12px rgba(0,0,0,0.08);
+}
+
+button:after {
+  content: "";
+  position: absolute;
+  width: 120%;
+  height: 120%;
+  top: -10%;
+  left: -10%;
+  background: var(--ripple-color);
+  border-radius: 50%;
+  transform: scale(0);
+  opacity: 0;
+  transition: transform 0.5s, opacity 0.5s;
+}
+
+button:active:after {
+  transform: scale(1);
+  opacity: 1;
+  transition: 0s;
+}
+
+button.venda { background: var(--success); }
+
+/* CARD */
+.card {
+  margin-top: 18px;
+  padding: 20px;
+  border-radius: 14px;
+  background: var(--bg);
+  border-left: 5px solid var(--primary);
+  box-shadow: var(--shadow);
+  transform: translateY(20px);
+  opacity: 0;
+  animation: fadeUp 0.5s forwards;
+}
+
+@keyframes fadeUp {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.status-estoque { color: var(--success); font-weight: 700; }
+.status-vendido { color: var(--danger); font-weight: 700; }
+
+/* DASHBOARD */
+.dashboard {
+  display: grid;
+  gap: 22px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.stat {
+  background: var(--white);
+  padding: 22px;
+  border-radius: 16px;
+  text-align: center;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--secondary);
+  transform: translateY(20px);
+  opacity: 0;
+  animation: fadeUp 0.5s forwards;
+}
+
+.stat h3 {
+  font-size: 2.6rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin: 0;
+}
+
+/* RESPONSIVE */
+@media screen and (max-width: 600px) {
+  .tabs { flex-direction: column; gap: 10px; }
+  header h1 { font-size: 2.2rem; }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+  <header>
+    <h1>Gestão de IMEI</h1>
+  </header>
+
+  <div class="tabs">
+    <button class="active" onclick="openTab('cadastro', this)">Cadastrar</button>
+    <button onclick="openTab('consulta', this)">Consultar</button>
+    <button onclick="openTab('dashboard', this)">Dashboard</button>
+  </div>
+
+  <!-- CADASTRO -->
+  <section id="cadastro" class="active">
+    <h2>📦 Cadastrar IMEI</h2>
+    <input id="imei" placeholder="IMEI (15 dígitos)">
+    <input id="marca" placeholder="Marca">
+    <input id="modelo" placeholder="Modelo">
+    <input id="memoria" placeholder="Memória">
+    <input id="ano" placeholder="Ano">
+    <button onclick="cadastrarIMEI()">Cadastrar</button>
+  </section>
+
+  <!-- CONSULTA -->
+  <section id="consulta">
+    <h2>🔍 Consultar IMEI</h2>
+    <input id="consultaImei" placeholder="Digite o IMEI">
+    <button onclick="consultarIMEI()">Consultar</button>
+    <div id="resultado"></div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section id="dashboard">
+    <h2>📊 Dashboard</h2>
+    <div class="dashboard">
+      <div class="stat">
+        <h3 id="estoque">0</h3>
+        <p>Em Estoque</p>
+      </div>
+      <div class="stat">
+        <h3 id="vendidos">0</h3>
+        <p>Vendidos</p>
+      </div>
+    </div>
+
+    <h3 style="margin-top:30px; color:var(--primary)">📈 Crescimento de Vendas</h3>
+    <canvas id="graficoVendas" style="width:100%;max-width:800px;height:300px;margin-bottom:30px;"></canvas>
+
+    <h3 style="margin-top:30px; color:var(--primary)">📊 Cadastros por Dispositivo</h3>
+    <canvas id="graficoDispositivos" style="width:100%;max-width:800px;height:300px;"></canvas>
+  </section>
+
+</div>
+
+<script>
+/* FIREBASE */
+firebase.initializeApp({
+  apiKey: "AIzaSyArvdpIltCvs3Y-2sCfhrBbYR8i86rbMh8",
+  authDomain: "gestao-imei-loja.firebaseapp.com",
+  projectId: "gestao-imei-loja"
+});
+const db = firebase.firestore();
+
+/* TABS COM SWIPE */
+function openTab(id, btn) {
+  document.querySelectorAll("section").forEach(s => s.classList.remove("active"));
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  btn.classList.add("active");
+}
+
+/* CADASTRO */
+function cadastrarIMEI() {
+  const imei = document.getElementById("imei").value.trim();
+  const marca = document.getElementById("marca").value.trim();
+  const modelo = document.getElementById("modelo").value.trim();
+  const memoria = document.getElementById("memoria").value.trim();
+  const ano = document.getElementById("ano").value.trim();
+
+  if (!/^\d{15}$/.test(imei)) { alert("IMEI inválido!"); return; }
+
+  db.collection("imei_database").doc(imei).set({
+    imei, marca, modelo, memoria, ano,
+    status: "EM ESTOQUE",
+    dataEntrada: firebase.firestore.FieldValue.serverTimestamp(),
+    dataVenda: null
+  });
+}
+
+/* CONSULTA */
+function consultarIMEI() {
+  const imei = document.getElementById("consultaImei").value.trim();
+  const r = document.getElementById("resultado");
+
+  db.collection("imei_database").doc(imei).get().then(doc => {
+    if (!doc.exists) { r.innerHTML = `<p style="color:var(--danger)">IMEI não encontrado</p>`; return; }
+    const d = doc.data();
+    r.innerHTML = `
+      <div class="card">
+        <p><b>IMEI:</b> ${d.imei}</p>
+        <p><b>Marca:</b> ${d.marca}</p>
+        <p><b>Modelo:</b> ${d.modelo}</p>
+        <p><b>Status:</b> <span class="${d.status==='VENDIDO'?'status-vendido':'status-estoque'}">${d.status}</span></p>
+        ${d.status==='EM ESTOQUE'?`<button class="venda" onclick="confirmarVenda('${d.imei}')">Confirmar Venda</button>`:''}
+      </div>
+    `;
+  });
+}
+
+/* CONFIRMAR VENDA */
+function confirmarVenda(imei) {
+  db.collection("imei_database").doc(imei).update({
+    status: "VENDIDO",
+    dataVenda: firebase.firestore.FieldValue.serverTimestamp()
+  });
+}
+
+/* DASHBOARD + GRAFICOS REAL TIME */
+db.collection("imei_database").onSnapshot(()=>{
+  carregarDashboard();
+});
+
+function gerarGraficos(dataSnap){
+  let vendasPorDia = {};
+  let cadastrosPorDispositivo = {};
+
+  dataSnap.forEach(doc => {
+    const data = doc.data();
+    const dataVenda = data.dataVenda?.toDate();
+
+    if(dataVenda){
+      const dia = `${dataVenda.getDate()}/${dataVenda.getMonth()+1}`;
+      vendasPorDia[dia] = (vendasPorDia[dia]||0)+1;
+    }
+
+    const device = `${data.marca} ${data.modelo}`;
+    cadastrosPorDispositivo[device] = (cadastrosPorDispositivo[device]||0)+1;
+  });
+
+  // GRAFICO DE VENDAS
+  const ctxVendas = document.getElementById("graficoVendas").getContext("2d");
+  new Chart(ctxVendas, {
+    type: 'line',
+    data: { labels:Object.keys(vendasPorDia), datasets:[{label:'Vendas por Dia',data:Object.values(vendasPorDia),borderColor:'rgba(94,114,228,1)',backgroundColor:'rgba(94,114,228,0.2)',tension:0.4,fill:true}] },
+    options:{responsive:true,plugins:{legend:{display:true}},scales:{y:{beginAtZero:true,precision:0}}}
+  });
+
+  // GRAFICO DE CADASTROS POR DISPOSITIVO
+  const ctxDispositivos = document.getElementById("graficoDispositivos").getContext("2d");
+  new Chart(ctxDispositivos,{
+    type:'bar',
+    data:{labels:Object.keys(cadastrosPorDispositivo),datasets:[{label:'Cadastros',data:Object.values(cadastrosPorDispositivo),backgroundColor:'rgba(94,114,228,0.6)',borderColor:'rgba(94,114,228,1)',borderWidth:1}]},
+    options:{responsive:true,plugins:{legend:{display:true}},scales:{y:{beginAtZero:true,precision:0}}}
+  });
+}
+
+function carregarDashboard() {
+  db.collection("imei_database").get().then(snap=>{
+    let estoque=0,vendidos=0;
+    snap.forEach(doc=>doc.data().status==="VENDIDO"?vendidos++:estoque++);
+    document.getElementById("estoque").innerText=estoque;
+    document.getElementById("vendidos").innerText=vendidos;
+    gerarGraficos(snap);
+  });
+}
+</script>
+</body>
+</html>
